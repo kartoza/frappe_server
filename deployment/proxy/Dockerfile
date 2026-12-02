@@ -1,5 +1,5 @@
-# Build context is the repo root (see docker-compose.yml) so this stage can
-# reach into web/ to build the React app.
+# Build context is the repo root (see deployment/docker-compose.yml) so
+# this stage can reach into web/ to build the React app.
 FROM node:20-alpine AS build
 WORKDIR /app
 COPY web/package.json web/package-lock.json* ./
@@ -14,5 +14,5 @@ RUN mkdir -p /etc/nginx/conf.d/sites
 # (rather than its default of /etc/nginx/conf.d) so the result lands at the
 # main config path nginx actually reads on boot.
 ENV NGINX_ENVSUBST_OUTPUT_DIR=/etc/nginx
-COPY proxy/nginx.conf /etc/nginx/templates/nginx.conf.template
+COPY deployment/proxy/nginx.conf /etc/nginx/templates/nginx.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html

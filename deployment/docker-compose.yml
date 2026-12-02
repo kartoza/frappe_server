@@ -67,7 +67,9 @@ services:
     networks: [frappe-platform-net]
 
   api:
-    build: ./api
+    build:
+      context: ..
+      dockerfile: deployment/docker/Dockerfile
     env_file: .env
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
@@ -94,7 +96,9 @@ services:
              gunicorn platform_api.wsgi:application --bind 0.0.0.0:8000 --workers 3 --timeout 120"
 
   worker:
-    build: ./api
+    build:
+      context: ..
+      dockerfile: deployment/docker/Dockerfile
     env_file: .env
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
@@ -122,8 +126,8 @@ services:
 
   proxy:
     build:
-      context: .
-      dockerfile: proxy/Dockerfile
+      context: ..
+      dockerfile: deployment/proxy/Dockerfile
     # Fixed name so the API/worker can reach this container deterministically
     # (e.g. to trigger `nginx -s reload`) regardless of the Compose project name.
     container_name: frappe-platform-proxy
@@ -140,3 +144,14 @@ services:
     depends_on:
       - api
     networks: [frappe-platform-net]
+
+  # Not a running service: every bench-unit container (see
+  # api/benches/docker_client.py) is created on demand from this image via
+  # the Docker API, not declared here. This entry exists purely so
+  # `docker compose build bench` can (re)build the image - under a profile
+  # that's never active by default, so a bare `docker compose build`/`up`
+  # doesn't try to build *and* start it as if it were a real service.
+  bench:
+    image: ${BENCH_IMAGE_TAG:-frappe-platform/bench:latest}
+    build: ./bench_image
+    profiles: ["build-only"]

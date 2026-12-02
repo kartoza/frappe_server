@@ -14,12 +14,12 @@ Frappe/ERPNext versions**, each hosting any number of sites.
   (`worker`) handling every long-running operation asynchronously.
 - **Frontend**: React + TypeScript + Tailwind (`web/`), built into the
   `proxy` image and served by nginx.
-- **Proxy**: nginx (`proxy/`), the *only* container with a port published
-  to the host. Routes the platform UI/API on its own hostname, and routes
-  every Frappe/ERPNext site to its bench by hostname.
+- **Proxy**: nginx (`deployment/proxy/`), the *only* container with a port
+  published to the host. Routes the platform UI/API on its own hostname,
+  and routes every Frappe/ERPNext site to its bench by hostname.
 - **Bench units**: each `Bench` (a Frappe install pinned to one branch,
   e.g. `version-15`) is **3 containers created on demand** by the platform
-  via the Docker API, not declared in `docker-compose.yml`:
+  via the Docker API, not declared in `deployment/docker-compose.yml`:
   - `bench-{id}`: the Frappe bench itself (web + socketio + Frappe's own
     background workers/scheduler, all started by `bench start`)
   - `redis-cache-{id}`, `redis-queue-{id}`: dedicated per bench, so one
@@ -36,10 +36,14 @@ Frappe/ERPNext versions**, each hosting any number of sites.
 
 ## Running it
 
+All Docker Compose and Dockerfiles live under `deployment/`:
+
 ```bash
+cd deployment
 cp .env.example .env
 # edit .env: set real passwords/secrets, and your admin login
 docker compose build
+docker compose build bench   # image every bench-unit container is created from; not a running service, so not built by the line above
 docker compose up -d
 docker compose ps   # wait for postgres/mariadb/platform-redis to be healthy
 ```
@@ -116,11 +120,20 @@ npm run dev   # proxies /api to http://localhost:8000, see vite.config.ts
 ## Repo layout
 
 ```
-api/            Django project (accounts, benches, sites apps)
-bench_image/    Image used for every dynamically created bench container
-proxy/          nginx + the built React app (the only published port)
-web/            React/TypeScript frontend source
-docker-compose.yml   Static platform services (postgres, mariadb, redis,
-                     api, worker, proxy); bench units are created at
-                     runtime via the Docker API, not declared here.
+api/                    Django project (accounts, benches, sites apps)
+web/                    React/TypeScript frontend source
+deployment/             All Docker Compose and Dockerfiles
+  docker-compose.yml      Static platform services (postgres, mariadb,
+                           redis, api, worker, proxy), plus a build-only
+                           `bench` entry (profile "build-only", so
+                           `docker compose build`/`up` skip it) just to
+                           build the bench image below. Actual bench-unit
+                           containers are created at runtime via the
+                           Docker API, not declared here.
+  .env.example             Copy to deployment/.env and fill in secrets
+  docker/Dockerfile        Image for the api/worker services (builds api/)
+  proxy/                   nginx image: proxy/Dockerfile (builds web/ too),
+                           proxy/nginx.conf
+  bench_image/             Image used for every dynamically created bench
+                           container: Dockerfile, entrypoint.sh
 ```
