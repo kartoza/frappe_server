@@ -226,4 +226,4 @@ can't be undone.
 That covers the full lifecycle: bench, app, site, day-to-day operation, and
 teardown. For infrastructure-level configuration that doesn't have a UI of its
 own, such as SSL/Let's Encrypt automation, the site hostname whitelist, or
-email delivery for invites, see the comments in `.env.example`.
+email delivery for invites, see the comments in `deployment/.env.example`.
