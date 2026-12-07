@@ -1,0 +1,7 @@
+images:
+  - name: erpnext-api
+    dockerfile: deployment/docker/Dockerfile
+    buildPath: .
+  - name: erpnext-proxy
+    dockerfile: deployment/proxy/Dockerfile
+    buildPath: .
