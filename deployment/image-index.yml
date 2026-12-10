@@ -5,3 +5,6 @@ images:
   - name: erpnext-proxy
     dockerfile: deployment/proxy/Dockerfile
     buildPath: .
+  - name: erpnext-bench
+    dockerfile: deployment/bench_image/Dockerfile
+    buildPath: deployment/bench_image
