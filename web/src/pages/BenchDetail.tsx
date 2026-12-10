@@ -356,11 +356,6 @@ export default function BenchDetail() {
 
       <section className="mt-8">
         <h2 className="mb-3 text-lg font-medium">Jobs</h2>
-        <p className="mb-3 text-sm text-slate-500">
-          Every job this bench has run, including output from ones that have already
-          finished — failures stay expanded here instead of disappearing once the live
-          log above goes away.
-        </p>
         <ul className="space-y-2">
           {jobs.map((job) => {
             const jobExpanded = expandedJobIds.has(job.id);

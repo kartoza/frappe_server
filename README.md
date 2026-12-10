@@ -42,9 +42,7 @@ All Docker Compose and Dockerfiles live under `deployment/`:
 cd deployment
 cp .env.example .env
 # edit .env: set real passwords/secrets, and your admin login
-docker compose build
-docker compose build bench   # image every bench-unit container is created from; not a running service, so not built by the line above
-docker compose up -d
+./deploy.sh   # docker compose build (+ the build-only `bench` image) && up -d
 docker compose ps   # wait for postgres/mariadb/platform-redis to be healthy
 ```
 
