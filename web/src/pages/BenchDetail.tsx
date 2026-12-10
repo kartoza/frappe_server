@@ -15,6 +15,12 @@ export default function BenchDetail() {
   const [latestJobId, setLatestJobId] = useState<number | null>(null);
   const [activeJobId, setActiveJobId] = useState<number | null>(null);
   const [error, setError] = useState('');
+  // Every job this bench has ever run, kept around (unlike the live
+  // JobLogViewer above, which disappears once a job finishes) so a failed
+  // job's error output stays visible instead of vanishing the moment the
+  // bench's status flips away from "creating"/"deleting".
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [expandedJobIds, setExpandedJobIds] = useState<Set<number>>(new Set());
 
   // Fetch/update both require picking a branch first — this is per-app
   // state for whichever app's picker is currently open.
@@ -44,11 +50,40 @@ export default function BenchDetail() {
     if (jobs.length > 0) setLatestJobId(jobs[0].id);
   }
 
+  function refreshJobs() {
+    api.get<Job[]>(`/jobs/?bench=${id}`).then((data) => {
+      setJobs(data);
+      // Auto-expand failures so the error is immediately visible rather
+      // than one more click away; leave anything already toggled by hand
+      // (including a failure someone deliberately collapsed) alone.
+      setExpandedJobIds((prev) => {
+        const next = new Set(prev);
+        data.forEach((job) => {
+          if (job.status === 'failed') next.add(job.id);
+        });
+        return next;
+      });
+    });
+  }
+
+  function toggleJobExpanded(jobId: number) {
+    setExpandedJobIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(jobId)) {
+        next.delete(jobId);
+      } else {
+        next.add(jobId);
+      }
+      return next;
+    });
+  }
+
   useEffect(() => {
     refreshBench();
     refreshSites();
     refreshCatalog();
     loadLatestJob();
+    refreshJobs();
   }, [id]);
 
   async function handleDeleteBench() {
@@ -179,7 +214,13 @@ export default function BenchDetail() {
 
       {(bench.status === 'creating' || bench.status === 'deleting') && latestJobId && (
         <div className="mb-8">
-          <JobLogViewer jobId={latestJobId} onComplete={refreshBench} />
+          <JobLogViewer
+            jobId={latestJobId}
+            onComplete={() => {
+              refreshBench();
+              refreshJobs();
+            }}
+          />
         </div>
       )}
 
@@ -190,6 +231,7 @@ export default function BenchDetail() {
             onComplete={() => {
               refreshBench();
               refreshCatalog();
+              refreshJobs();
             }}
           />
         </div>
@@ -309,6 +351,49 @@ export default function BenchDetail() {
               No apps in the catalog yet — add some under Settings.
             </p>
           )}
+        </ul>
+      </section>
+
+      <section className="mt-8">
+        <h2 className="mb-3 text-lg font-medium">Jobs</h2>
+        <p className="mb-3 text-sm text-slate-500">
+          Every job this bench has run, including output from ones that have already
+          finished — failures stay expanded here instead of disappearing once the live
+          log above goes away.
+        </p>
+        <ul className="space-y-2">
+          {jobs.map((job) => {
+            const jobExpanded = expandedJobIds.has(job.id);
+            return (
+              <li
+                key={job.id}
+                className="rounded-md border border-slate-800 bg-slate-900 px-4 py-3"
+              >
+                <button
+                  onClick={() => toggleJobExpanded(job.id)}
+                  className="flex w-full items-center justify-between text-left"
+                >
+                  <div>
+                    <span className="text-sm">{job.job_type}</span>
+                    <span className="ml-2 text-xs text-slate-500">
+                      {new Date(job.created_at).toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <StatusBadge status={job.status} />
+                    <span className="text-xs text-slate-500">{jobExpanded ? '▾' : '▸'}</span>
+                  </div>
+                </button>
+                {jobExpanded && (
+                  <pre className="mt-3 max-h-80 overflow-auto whitespace-pre-wrap rounded bg-black/40 p-3 text-xs text-slate-300">
+                    {job.logs || 'No output.'}
+                    {job.log_truncated && '\n...output truncated...'}
+                  </pre>
+                )}
+              </li>
+            );
+          })}
+          {jobs.length === 0 && <p className="text-sm text-slate-400">No jobs yet.</p>}
         </ul>
       </section>
     </div>
