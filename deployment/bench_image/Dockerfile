@@ -30,7 +30,7 @@ RUN printf '[mysqldump]\nmax_allowed_packet = 512M\n\n[mariadb-dump]\nmax_allowe
 # otherwise it refuses with "Please install `gpg`" partway through.
 RUN apt-get update && apt-get install -y --no-install-recommends gnupg && rm -rf /var/lib/apt/lists/*
 
-COPY deployment/bench-image/entrypoint.sh /usr/local/bin/entrypoint.sh
+COPY deployment/bench_image/entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
 
 # 8000: Frappe web process (werkzeug/gunicorn). 9000: Frappe's socketio process.
