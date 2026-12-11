@@ -7,4 +7,4 @@ images:
     buildPath: .
   - name: erpnext-bench
     dockerfile: deployment/bench_image/Dockerfile
-    buildPath: deployment/bench_image
+    buildPath: .
