@@ -225,6 +225,7 @@ class Job(models.Model):
     TYPE_RESTORE_PUBLIC_FILES = 'restore_public_files'
     TYPE_RESTORE_PRIVATE_FILES = 'restore_private_files'
     TYPE_MAINTENANCE_TOGGLE = 'maintenance_toggle'
+    TYPE_BENCH_IMAGE_REBUILD = 'bench_image_rebuild'
     TYPE_CHOICES = [
         (TYPE_BENCH_CREATE, 'Bench create'),
         (TYPE_BENCH_DELETE, 'Bench delete'),
@@ -243,6 +244,7 @@ class Job(models.Model):
         (TYPE_RESTORE_PUBLIC_FILES, 'Restore public files from upload'),
         (TYPE_RESTORE_PRIVATE_FILES, 'Restore private files from upload'),
         (TYPE_MAINTENANCE_TOGGLE, 'Maintenance toggle'),
+        (TYPE_BENCH_IMAGE_REBUILD, 'Bench image rebuild'),
     ]
 
     STATUS_QUEUED = 'queued'
