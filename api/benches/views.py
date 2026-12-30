@@ -6,7 +6,7 @@ from rest_framework.response import Response
 
 from .models import Bench, Server
 from .serializers import BenchSerializer
-from .tasks import create_bench_task, delete_bench_task
+from .tasks import create_bench_task, delete_bench_task, rebuild_bench_image_task
 
 
 class BenchViewSet(
@@ -58,6 +58,21 @@ class BenchViewSet(
         bench.save(update_fields=['status'])
         job = Job.objects.create(job_type=Job.TYPE_BENCH_DELETE, bench=bench)
         delete_bench_task.delay(bench.id, job.id)
+        return Response({'job_id': job.id}, status=status.HTTP_202_ACCEPTED)
+
+    @action(detail=False, methods=['post'], url_path='rebuild-image')
+    def rebuild_image(self, request):
+        """Rebuild the shared bench image and restart every active bench onto it.
+
+        Platform-wide rather than per-bench: every bench (regardless of its
+        own Frappe branch) runs from the same image, which only differs by
+        the ``FRAPPE_BRANCH`` environment variable each container starts
+        with - see benches.docker_client.create_bench_containers.
+        """
+        from sites.models import Job
+
+        job = Job.objects.create(job_type=Job.TYPE_BENCH_IMAGE_REBUILD)
+        rebuild_bench_image_task.delay(job.id)
         return Response({'job_id': job.id}, status=status.HTTP_202_ACCEPTED)
 
     @action(detail=True, methods=['post'], url_path='fetch-app')

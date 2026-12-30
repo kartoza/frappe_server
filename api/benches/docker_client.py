@@ -14,6 +14,58 @@ from .container_exec import get_client, run_command, tail_container_logs
 
 REDIS_IMAGE = 'redis:7-alpine'
 
+# The bench-unit Dockerfile/entrypoint, baked into this image at
+# deployment/docker/Dockerfile's `COPY deployment/bench_image /app/bench_image`
+# specifically so building it never depends on anything outside this
+# container - not an operator's manual `docker build`, not an external CI
+# pipeline that may or may not run before a bench is created.
+BENCH_IMAGE_BUILD_PATH = '/app/bench_image'
+
+
+def bench_image_exists():
+    """Whether settings.BENCH_IMAGE_TAG is already present on this Docker host."""
+    client = get_client()
+    try:
+        client.images.get(settings.BENCH_IMAGE_TAG)
+        return True
+    except docker.errors.ImageNotFound:
+        return False
+
+
+def build_bench_image(on_output=None):
+    """Build (or rebuild) the shared bench-unit image from its Dockerfile.
+
+    Always builds, whether or not an image with this tag already exists —
+    callers that only want to fill in a missing image should check
+    :func:`bench_image_exists` first (see :func:`ensure_bench_image`).
+    """
+    client = get_client()
+    build_log = client.api.build(
+        path=BENCH_IMAGE_BUILD_PATH,
+        tag=settings.BENCH_IMAGE_TAG,
+        rm=True,
+        decode=True,
+    )
+    for chunk in build_log:
+        if on_output and 'stream' in chunk:
+            on_output(chunk['stream'])
+        if 'error' in chunk:
+            raise RuntimeError(chunk['error'])
+
+
+def ensure_bench_image(on_output=None):
+    """Build the bench image only if it's missing.
+
+    Called before every bench creation and on every API container startup
+    (see benches.management.commands.reconcile_benches) so a missing image
+    - e.g. after a host prune, or on a fresh host that's never run a build
+    pipeline for it - gets filled in automatically instead of failing with
+    a confusing "pull access denied" the first time something tries to use it.
+    """
+    if bench_image_exists():
+        return
+    build_bench_image(on_output=on_output)
+
 
 def create_bench_containers(bench):
     """Create and start the volume + 3 containers that make up a bench unit."""
@@ -72,6 +124,17 @@ def remove_bench_containers(bench, remove_volume=True):
             client.volumes.get(bench.volume_name).remove(force=True)
         except docker.errors.NotFound:
             pass
+
+
+def recreate_bench_containers(bench):
+    """Stop and recreate a bench's 3 containers from the current image, keeping its data volume.
+
+    Used to pick up a freshly (re)built bench image on an already-running
+    bench — just rebuilding the image has no effect on containers already
+    running from the old one.
+    """
+    remove_bench_containers(bench, remove_volume=False)
+    create_bench_containers(bench)
 
 
 def wait_for_bench_ready(bench, timeout=300, interval=5, on_output=None, since=None):

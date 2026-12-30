@@ -17,4 +17,10 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY api/ .
 
+# The bench-unit image's own build context, baked in here so this
+# container can build/rebuild it itself via the Docker API (see
+# benches.docker_client.build_bench_image) - it must never depend on an
+# operator, or some external pipeline, having built it out-of-band first.
+COPY deployment/bench_image /app/bench_image
+
 EXPOSE 8000
